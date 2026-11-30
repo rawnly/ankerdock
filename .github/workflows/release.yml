@@ -39,23 +39,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cat > notes.md <<'NOTES'
+          ### Install
+
+          Open the disk image, drag **Anker Hub** into Applications, then
+          right-click it → **Open** the first time: the app is built and ad hoc
+          signed here, not notarized, so Gatekeeper asks once.
+
+          Requires macOS 13 or later on Apple silicon, and the Anker Desktop
+          USB-C Hub (A210C). Quit **Anker Dock Manager** while using it: only
+          one app can hold the hub's control port.
+          NOTES
+
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "Anker Hub ${GITHUB_REF_NAME#v}" \
             --generate-notes \
-            --notes "$(cat <<'NOTES'
-            ### Install
-
-            Open the disk image, drag **Anker Hub** into Applications, then
-            right-click it → **Open** the first time: the app is built and ad
-            hoc signed here, not notarized, so Gatekeeper asks once.
-
-            Requires macOS 13 or later on Apple silicon, and the Anker Desktop
-            USB-C Hub (A210C). Quit **Anker Dock Manager** while using it: only
-            one app can hold the hub's control port.
-            NOTES
-            )" \
+            --notes "$(cat notes.md)" \
             build/darwin-arm64/*.dmg
 
       - name: What was published
