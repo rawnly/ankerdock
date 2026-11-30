@@ -1,5 +1,8 @@
 # Anker Hub
 
+[![ci](https://github.com/rawnly/ankerdock/actions/workflows/ci.yml/badge.svg)](https://github.com/rawnly/ankerdock/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/rawnly/ankerdock)](https://github.com/rawnly/ankerdock/releases/latest)
+
 A macOS menu bar app for the **Anker Desktop USB-C Hub (A210C)**, written in Go with [MyGo](https://github.com/egoist/mygo) native UI. It talks to the hub's own control port, so Anker's software is not needed.
 
 <img src="assets/screenshots/status.png" width="230" alt="Status tab: power, displays, ports"> <img src="assets/screenshots/slideshow.png" width="230" alt="Slideshow tab with three pictures"> <img src="assets/screenshots/monitor.png" width="230" alt="Monitor tab with resolution and refresh rate">
