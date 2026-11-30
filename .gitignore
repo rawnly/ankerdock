@@ -1,5 +1,12 @@
+.DS_Store
 .mygo/
 build/
-.DS_Store
+*.dmg
+
+# The built app, if you build it in place
 /ankerdock
-__pycache__/
+
+# Local agent and editor state
+.pi/
+.idea/
+.vscode/
