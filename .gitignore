@@ -1,0 +1,5 @@
+.mygo/
+build/
+.DS_Store
+/ankerdock
+__pycache__/

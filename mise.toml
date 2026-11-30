@@ -1,0 +1,24 @@
+[tools]
+go = "1.27.3"
+
+[tasks.dev]
+description = "Run the menu bar app with live reload"
+# displays.go uses cgo (CoreGraphics); the mygo CLI builds with cgo off by default.
+run = "CGO_ENABLED=1 go tool mygo dev"
+
+[tasks.build]
+description = "Package Anker Hub.app and the .dmg into build/"
+run = "CGO_ENABLED=1 go tool mygo build"
+
+[tasks.open]
+description = "Build, then open the packaged app"
+depends = ["build"]
+run = "open 'build/darwin-arm64/Anker Hub.app'"
+
+[tasks.test]
+description = "Vet and test (the view runs headless)"
+run = ["go vet ./...", "go test ./..."]
+
+[tasks.live]
+description = "Talk to the plugged-in hub: read everything, set and restore brightness"
+run = "ANKER_LIVE=1 go test -count=1 -run Live -v ./..."

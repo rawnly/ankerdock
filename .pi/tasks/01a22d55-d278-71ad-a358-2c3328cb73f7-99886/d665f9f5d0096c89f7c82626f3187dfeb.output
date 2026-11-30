@@ -1,0 +1,10 @@
+Warning: No project session found with id 'delegate-3d6ad2c49012d81becaedb64f4ec1606'; creating a new session with that id.
+Warning: No models match pattern "pi-claude-cli/claude-sonnet-5-5"
+Warning: No models match pattern "pi-claude-cli/claude-opus-5-5"
+Warning: No models match pattern "pi-claude-cli/claude-haiku-5-5"
+Warning: No models match pattern "commandcode/moonshotai/Kimi-K3"
+Warning: No models match pattern "commandcode/moonshotai/Kimi-K2.7-Code"
+Warning: No models match pattern "commandcode/moonshotai/Kimi-K2.6"
+Warning: No models match pattern "commandcode/zai-org/GLM-5.3"
+Warning: No models match pattern "commandcode/google/gemini-4-neon"
+Error: Unknown provider "pi-claude-cli". Use --list-models to see available providers/models.

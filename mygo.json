@@ -1,0 +1,10 @@
+{
+  "name": "Anker Hub",
+  "slug": "anker-hub",
+  "identifier": "dev.fedevitale.ankerhub",
+  "version": "0.1.0",
+  "out": "build",
+  "macos": {
+    "minimumSystemVersion": "13.0"
+  }
+}
