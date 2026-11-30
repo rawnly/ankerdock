@@ -1,17 +1,49 @@
 # Anker Hub
 
-A macOS menu bar app for the Anker Desktop USB-C Hub (A210C), written in Go with [MyGo](https://github.com/egoist/mygo) native UI. Click the icon for four tabs:
+A macOS menu bar app for the **Anker Desktop USB-C Hub (A210C)**, written in Go with [MyGo](https://github.com/egoist/mygo) native UI. It talks to the hub's own control port, so Anker's software is not needed.
 
-- **Status:** charger, laptop and hub power, the connected displays, and the speed of each USB port.
-- **Screen:** *Image* shows the hub's screensaver as the hub has it: *Choose image…* crops a PNG, JPEG, GIF or WebP to 4:3, frames it like Anker's app does and sends it, *Delete* removes it, plus screensaver on/off and brightness. *Slideshow* keeps up to 8 pictures on this Mac and sends them to the hub's carousel with an interval of 3 s to 1 h; the hub then rotates them by itself.
-- **Monitor:** for each monitor on the hub, its resolution, refresh rate, and — when the laptop is open — which screen is main or a mirror. Anker's app does this with macOS's own display settings, not the hub, so it lasts until the log out.
-- **Focus:** the focus timer's length, time left, and Start.
+<img src="assets/screenshots/status.png" width="230" alt="Status tab: power, displays, ports"> <img src="assets/screenshots/slideshow.png" width="230" alt="Slideshow tab with three pictures"> <img src="assets/screenshots/monitor.png" width="230" alt="Monitor tab with resolution and refresh rate">
 
-The gear (or ⌘,) opens the hub's settings: language, screen-off time, the eye-care reminder, the edition, and factory reset. Firmware updates and the VALORANT theme skins rewrite the hub's memory, so they stay in Anker's app.
+<img src="assets/screenshots/settings.png" width="230" alt="Settings: language, screen-off time, eye-care reminder"> <img src="assets/screenshots/focus.png" width="230" alt="Focus tab with the timer">
 
-The look follows the Zucchetti app: dark layered cards, hairlines, capsule pills.
+## What it does
 
-It talks to the hub's control port (`/dev/cu.usbmodem*`, USB 291a:010c) with the protocol in [PROTOCOL.md](PROTOCOL.md). No Anker software is needed. Quit Anker Dock Manager first: only one app can hold the port.
+Click the menu bar icon for four tabs:
+
+- **Status** — charger, laptop and hub power, the connected monitors, and the speed of each USB port.
+- **Screen** — the screensaver image the hub shows, or a slideshow:
+  - *Image*: choose a PNG, JPEG, GIF or WebP; the app crops it to 4:3, frames it like Anker's app and sends it. Delete it, turn the screensaver on or off, set the brightness.
+  - *Slideshow*: keep up to 8 pictures on this Mac, send them to the hub's carousel, and let the hub rotate them every 3 s to 1 h.
+- **Monitor** — resolution, refresh rate, and which screen is main or a mirror, for each monitor on the hub.
+- **Focus** — the focus timer: length, time left, start.
+
+The gear (⌘,) opens the hub's settings: language, screen-off time, the eye-care reminder, the edition, and factory reset.
+
+## Requirements
+
+- macOS 13 or later on Apple silicon.
+- An Anker Desktop USB-C Hub (A210C), plugged in over USB-C.
+- To build: Go 1.27+ and the Xcode command line tools. The display settings use CoreGraphics through cgo, so builds need `CGO_ENABLED=1` (which the `mise` tasks set).
+- Quit **Anker Dock Manager** while using this app: only one app can hold the hub's control port.
+
+## Build and run
+
+```sh
+git clone https://github.com/rawnly/ankerdock.git
+cd ankerdock
+
+mise run open     # build "build/darwin-arm64/Anker Hub.app" and open it
+mise run dev      # run from source with live reload
+```
+
+Without [mise](https://mise.jdx.dev):
+
+```sh
+CGO_ENABLED=1 go tool mygo build
+open "build/darwin-arm64/Anker Hub.app"
+```
+
+The app is built locally, not notarized: the first launch needs right-click → **Open**.
 
 | `mise run …` | |
 |---|---|
@@ -21,7 +53,29 @@ It talks to the hub's control port (`/dev/cu.usbmodem*`, USB 291a:010c) with the
 | `test` | vet and the unit tests (fake hub, headless view) |
 | `live` | on the plugged-in hub: set and restore brightness; upload a test screensaver, read it back, delete it and restore yours |
 
-The live tests are separate and skip without `ANKER_LIVE=1`; each puts back what it changed, as `TestLiveSlideshow` does with your image and carousel state. `TestLiveReminder` turns the eye-care reminder on and off. `SNAP_DIR=/tmp go test -run Snapshot` renders each tab from the live hub to `Status.png`, `Screen.png`, `Monitor.png`, `Slideshow.png`, `Focus.png` and `Settings.png`.
+## Tests
+
+`mise run test` runs `go vet` and the unit tests: a fake hub answers the frames a real one was captured sending, and the panel is rendered headless.
+
+The tests that touch the hub skip unless asked, and each puts back what it changed:
+
+```sh
+ANKER_LIVE=1 go test -run 'TestLive$|TestLiveReminder' -v ./...
+```
+
+`TestLiveSlideshow` rewrites the hub's carousel and restores your picture afterwards; `TestLiveScreensaver` does the same for a single image.
+
+`SNAP_DIR=/tmp go test -run Snapshot` renders every tab from the live hub to PNGs, which is how the screenshots above were made.
+
+## How it works
+
+The hub exposes a CDC serial port (`/dev/cu.usbmodem*`, USB `291a:010c`) that Anker's own apps drive with short binary commands. [PROTOCOL.md](PROTOCOL.md) documents it, recovered by reading Anker Dock Manager Web and the desktop app. One goroutine owns the port: it polls every second and runs the UI's commands in order.
+
+Two features do not involve the hub at all. Monitor settings are macOS's own, applied with CoreGraphics and matched to the hub's monitors by EDID id, so they last until you log out. The slideshow's pictures are kept on this Mac, because the hub can only count what it stores, not list it.
+
+Deliberately not implemented: firmware updates and the VALORANT theme skins. Both rewrite the hub's memory, so the app points you at Anker's software instead.
+
+## Files
 
 | File | |
 |---|---|
@@ -32,4 +86,11 @@ The live tests are separate and skip without `ANKER_LIVE=1`; each puts back what
 | `displays.go` | macOS display modes and arrangement, by the hub's EDID id |
 | `hub.go` | one goroutine owns the port: it polls every second and runs commands in order |
 | `view.go`, `view_more.go`, `icons.go`, `main.go` | the panel and its tabs, the Monitor tab and settings, its SF Symbols, the tray icon |
-| `ankerdock.py` | the same protocol as a Python command-line tool |
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening one, `mise run test` should pass, and a protocol change should come with the reasoning in [PROTOCOL.md](PROTOCOL.md), as the existing entries do.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Anker Hub is unofficial and not affiliated with Anker; [NOTICE.md](NOTICE.md) covers the trademarks and the one asset that comes from Anker's app.
