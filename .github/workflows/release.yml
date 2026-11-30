@@ -1,0 +1,64 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # the release, and the upload to it
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The disk image is named from mygo.json, so a tag that disagrees
+      # would publish v0.2.0 with a 0.1.0 build inside it.
+      - name: Check the tag matches mygo.json
+        run: |
+          want="v$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' mygo.json)"
+          if [ "$GITHUB_REF_NAME" != "$want" ]; then
+            echo "tag $GITHUB_REF_NAME, but mygo.json says $want" >&2
+            exit 1
+          fi
+          echo "releasing $GITHUB_REF_NAME"
+
+      - run: go vet ./...
+      - run: go test -race ./...
+
+      - name: Build the app and the disk image
+        run: CGO_ENABLED=1 go tool mygo build
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Anker Hub ${GITHUB_REF_NAME#v}" \
+            --generate-notes \
+            --notes "$(cat <<'NOTES'
+            ### Install
+
+            Open the disk image, drag **Anker Hub** into Applications, then
+            right-click it → **Open** the first time: the app is built and ad
+            hoc signed here, not notarized, so Gatekeeper asks once.
+
+            Requires macOS 13 or later on Apple silicon, and the Anker Desktop
+            USB-C Hub (A210C). Quit **Anker Dock Manager** while using it: only
+            one app can hold the hub's control port.
+            NOTES
+            )" \
+            build/darwin-arm64/*.dmg
+
+      - name: What was published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"

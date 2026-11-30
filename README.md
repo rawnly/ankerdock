@@ -19,6 +19,12 @@ Click the menu bar icon for four tabs:
 
 The gear (⌘,) opens the hub's settings: language, screen-off time, the eye-care reminder, the edition, and factory reset.
 
+## Install
+
+Grab the latest `.dmg` from [Releases](https://github.com/rawnly/ankerdock/releases/latest), open it and drag **Anker Hub** into Applications.
+
+The app is ad hoc signed, not notarized, so the first launch is right-click → **Open**.
+
 ## Requirements
 
 - macOS 13 or later on Apple silicon.
@@ -27,6 +33,8 @@ The gear (⌘,) opens the hub's settings: language, screen-off time, the eye-car
 - Quit **Anker Dock Manager** while using this app: only one app can hold the hub's control port.
 
 ## Build and run
+
+Building locally makes the same app the release job does: `mise run open` packages it into `build/darwin-arm64`. Pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`, which checks the tag against `mygo.json`, tests, builds, and publishes the disk image with generated notes.
 
 ```sh
 git clone https://github.com/rawnly/ankerdock.git
@@ -42,8 +50,6 @@ Without [mise](https://mise.jdx.dev):
 CGO_ENABLED=1 go tool mygo build
 open "build/darwin-arm64/Anker Hub.app"
 ```
-
-The app is built locally, not notarized: the first launch needs right-click → **Open**.
 
 | `mise run …` | |
 |---|---|
