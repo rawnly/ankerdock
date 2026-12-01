@@ -7,10 +7,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TestViewFitsThePanel sizes the view as the panel takes it on a display
-// with less room, across and down: every tab keeps its tabs, its footer and
-// its controls inside the panel, and draws the same frame twice, so
-// nothing moves on its own.
+// TestViewFitsThePanel squeezes the view the way a display with little room
+// does, across and down: the flyout measures the view and is as tall as the
+// tab it shows, so these are the sizes it can still be forced into. Every tab
+// keeps its tabs, its footer and its controls inside the panel, and draws the
+// same frame twice, so nothing moves on its own.
 func TestViewFitsThePanel(t *testing.T) {
 	d, _ := fakeDock(t)
 	a := testApp(t)

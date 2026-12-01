@@ -79,11 +79,10 @@ func (a *app) view(c *ui.Context) {
 		}
 	})
 
-	// The column fills the window: the flyout's height is the panel's, so a
-	// tab that changes size does not resize the window under the pointer.
-	// What does not fit scrolls, and the panel follows the content only when
-	// that is taller than it.
-	ui.Column(c).FillWidth().FillHeight().Padding(12).Gap(12).Background(colBg).Children(func() {
+	// The column takes the width of the panel and the height of what it
+	// holds: the flyout measures it, so a tab with little in it shows a short
+	// panel rather than a card floating over a hole.
+	ui.Column(c).Fill().Padding(12).Gap(12).Background(colBg).Children(func() {
 		// The tab takes the space between the tabs and the footer, as in
 		// the panels of macOS's menu bar apps.
 		ui.Column(c).Gap(10).Grow(1).MinHeight(0).Children(func() {
@@ -153,7 +152,7 @@ func (a *app) footer(c *ui.Context, s Snapshot) {
 }
 
 func (a *app) offline(c *ui.Context, s Snapshot) {
-	card(c).Grow(1).Children(func() {
+	card(c).MinHeight(220).Children(func() {
 		ui.Column(c).Fill().Center().Gap(10).Padding(24).Children(func() {
 			sym(c, "cable.connector.slash", 22, colMuted, svgPort)
 			ui.Text(c, "Hub not found").FontSize(13).FontWeight(500).TextColor(colText2).Center()
@@ -366,8 +365,8 @@ func (a *app) tabScreen(c *ui.Context, s Snapshot) {
 }
 
 func (a *app) imageCard(c *ui.Context, s Snapshot, busy bool) {
-	card(c).Grow(1).MinHeight(0).Padding(12).Children(func() {
-		ui.Column(c).Gap(10).Fill().Children(func() {
+	card(c).Padding(12).Children(func() {
+		ui.Column(c).Gap(10).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Screensaver").FontSize(13).FontWeight(500).TextColor(colText).Grow(1)
 				sub := "No image"
@@ -559,7 +558,9 @@ func (a *app) preview(c *ui.Context, s Snapshot) {
 			a.previewBmp, a.previewCRC = bmp, crc16(s.Preview)
 		}
 	}
-	well := ui.Box(c).FillWidth().Grow(1).MinHeight(0).Radius(10).Background(colWell).Border(1, colDivider).Clip()
+	// The picture is 4:3 as the hub's screen is, at whatever width the card
+	// has: the panel measures this, so it needs a height of its own.
+	well := ui.Box(c).FillWidth().AspectRatio(tileAspect).Radius(10).Background(colWell).Border(1, colDivider).Clip()
 	well.Children(func() {
 		switch {
 		case s.SaverCRC != 0 && a.previewBmp != nil && a.previewCRC == s.SaverCRC:
@@ -645,7 +646,9 @@ func (a *app) tabFocus(c *ui.Context, s Snapshot) {
 	case mins == 0: // the hub has not said how long it runs yet
 		face, size = "Not started", 20
 	}
-	card(c).Grow(1).MinHeight(0).Children(func() {
+	// A timer face the height of the tab, not of the window: the panel is as
+	// tall as this, so the card says how much room it wants.
+	card(c).Height(196).Children(func() {
 		ui.Column(c).Fill().Center().Gap(2).Children(func() {
 			ui.Text(c, face).FontSize(size).FontWeight(600).FontFeatures("tnum").TextColor(colText).Center()
 			ui.Text(c, note).FontSize(11.5).TextColor(colMuted).Center()

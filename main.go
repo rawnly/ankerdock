@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"log"
+	"os"
 	"runtime"
 	"time"
 
@@ -105,9 +106,9 @@ func (a *app) toggle() {
 	// plain flyout with rounded corners sits under the menu bar as the
 	// panels of the other menu bar apps do.
 	//
-	// The measured height is pinned to the panel's, so switching tabs does
-	// not resize the window under the pointer; a view taller than the panel
-	// still gets the room, up to a bound.
+	// The panel is as tall as the tab it shows, between a bound either way:
+	// Fill and Grow measure as their content here, so a short tab shows a
+	// short panel, and one that needs more than MaxHeight scrolls instead.
 	a.panel = mygo.NewFlyout(mygo.FlyoutOptions{
 		Tray:         a.tray,
 		Placement:    mygo.PlacementBottom,
@@ -117,8 +118,8 @@ func (a *app) toggle() {
 		FitContent:   true,
 		MinWidth:     panelW,
 		MaxWidth:     panelW,
-		MinHeight:    panelH,
-		MaxHeight:    panelH + 12,
+		MinHeight:    220,
+		MaxHeight:    720,
 		Focusable:    true,
 		Shadow:       true,
 		CornerRadius: 16,
@@ -152,6 +153,10 @@ func (a *app) ready() {
 			defer a.tray.SetMenu(nil)
 			a.tray.PopUpMenu()
 		})
+	}
+
+	if dir := os.Getenv("ANKER_SHOT"); dir != "" { // mise run shot
+		a.shots(dir)
 	}
 
 	stop := make(chan struct{})

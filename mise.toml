@@ -15,6 +15,10 @@ description = "Build, then open the packaged app"
 depends = ["build"]
 run = "open 'build/darwin-arm64/Anker Hub.app'"
 
+[tasks.shot]
+description = "Capture every tab of the panel to build/shots, then quit"
+run = "ANKER_SHOT=build/shots CGO_ENABLED=1 go run ."
+
 [tasks.test]
 description = "Vet and test (the view runs headless)"
 run = ["go vet ./...", "go test ./..."]
