@@ -101,20 +101,28 @@ func (a *app) toggle() {
 		a.panel.Close()
 		return
 	}
+	// Not a system popover: that one draws an arrow at the tray icon. A
+	// plain flyout with rounded corners sits under the menu bar as the
+	// panels of the other menu bar apps do.
+	//
+	// The measured height is pinned to the panel's, so switching tabs does
+	// not resize the window under the pointer; a view taller than the panel
+	// still gets the room, up to a bound.
 	a.panel = mygo.NewFlyout(mygo.FlyoutOptions{
-		Tray:       a.tray,
-		Placement:  mygo.PlacementBottom,
-		Gap:        4,
-		Width:      panelW,
-		Height:     panelH, // until the content is measured
-		FitContent: true,
-		MinWidth:   panelW,
-		MaxWidth:   panelW,
-		MaxHeight:  720,
-		Focusable:  true,
-		Shadow:     true,
-		Popover:    true,
-		Content:    ui.View(a.view),
+		Tray:         a.tray,
+		Placement:    mygo.PlacementBottom,
+		Gap:          6,
+		Width:        panelW,
+		Height:       panelH, // until the content is measured
+		FitContent:   true,
+		MinWidth:     panelW,
+		MaxWidth:     panelW,
+		MinHeight:    panelH,
+		MaxHeight:    panelH + 12,
+		Focusable:    true,
+		Shadow:       true,
+		CornerRadius: 16,
+		Content:      ui.View(a.view),
 	})
 	a.panel.OnClosed(func() { a.panel = nil })
 }

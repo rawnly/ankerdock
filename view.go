@@ -31,16 +31,17 @@ const (
 var (
 	colBg      = ui.Hex("#121212")
 	colCard    = ui.Hex("#1a1a1a")
-	colLine    = ui.Hex("#2c2c2c")
-	colDivider = ui.Hex("#242424")
+	colLine    = ui.Hex("#2a2a2a")
+	colDivider = ui.Hex("#262626")
 	colText    = ui.Hex("#f2f2f2")
 	colText2   = ui.Hex("#a8a8a8")
-	colMuted   = ui.Hex("#7a7a7a")
+	colMuted   = ui.Hex("#787878")
 	colChrome  = ui.Hex("#e8e8e8")
 	colBlue    = ui.Hex("#6ea8fe")
 	colGreen   = ui.Hex("#4fd6a0")
 	colRed     = ui.Hex("#ff6b81")
 	colHover   = ui.RGBA(255, 255, 255, 0.045)
+	colWell    = ui.Hex("#141414")
 )
 
 func (a *app) view(c *ui.Context) {
@@ -78,11 +79,13 @@ func (a *app) view(c *ui.Context) {
 		}
 	})
 
-	// Fill lays out in the flyout; FitContent measures this column's content,
-	// so the window shrinks and grows with the tab instead of keeping a hole.
-	ui.Column(c).Fill().Width(panelW).Padding(12).Gap(10).Background(colBg).Children(func() {
-		a.header(c, s)
-		// The tab takes the space between the header and the footer.
+	// The column fills the window: the flyout's height is the panel's, so a
+	// tab that changes size does not resize the window under the pointer.
+	// What does not fit scrolls, and the panel follows the content only when
+	// that is taller than it.
+	ui.Column(c).FillWidth().FillHeight().Padding(12).Gap(12).Background(colBg).Children(func() {
+		// The tab takes the space between the tabs and the footer, as in
+		// the panels of macOS's menu bar apps.
 		ui.Column(c).Gap(10).Grow(1).MinHeight(0).Children(func() {
 			if !s.Connected {
 				a.offline(c, s)
@@ -106,17 +109,7 @@ func (a *app) view(c *ui.Context) {
 				a.tabStatus(c, s)
 			}
 		})
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			if s.Firmware.MCU != "" {
-				ui.Textf(c, "Firmware %s · UI %s", s.Firmware.MCU, s.Firmware.UI).FontSize(11).FontFeatures("tnum").TextColor(colMuted)
-			}
-			ui.Spacer(c)
-			if a.settingsOpen {
-				primaryButton(c, "Done", false, func() { a.settingsOpen = false })
-			} else {
-				ghostButton(c, "Quit", mygo.App.Quit)
-			}
-		})
+		a.footer(c, s)
 	})
 }
 
@@ -126,22 +119,36 @@ func (a *app) close() {
 	}
 }
 
-func (a *app) header(c *ui.Context, s Snapshot) {
-	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-		ui.Text(c, "Anker Hub").FontSize(15).FontWeight(600).TextColor(colText)
-		switch {
-		case !s.Connected:
-			pill(c, "Offline", "error")
-		case s.Upload >= 0:
-			pill(c, "Uploading", "info")
-		default:
-			pill(c, "Connected", "success")
+// footer is the panel's last row: what the hub is doing and how old its
+// software is on the left, the round buttons on the right.
+func (a *app) footer(c *ui.Context, s Snapshot) {
+	ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			label, col := "Connected", colGreen
+			switch {
+			case !s.Connected:
+				label, col = "Offline", colRed
+			case s.Upload >= 0:
+				label, col = fmt.Sprintf("Uploading %d%%", int(s.Upload*100)), colBlue
+			}
+			ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+				ui.Box(c).Size(6, 6).Radius(999).Background(col)
+				ui.Text(c, label).FontSize(11).FontWeight(500).TextColor(colText2)
+			})
+			if s.Firmware.MCU != "" {
+				ui.Textf(c, "Firmware %s · UI %s", s.Firmware.MCU, s.Firmware.UI).
+					FontSize(10).FontFeatures("tnum").TextColor(colMuted).SingleLine()
+			}
+		})
+		if a.settingsOpen {
+			primaryButton(c, "Done", false, func() { a.settingsOpen = false })
+			return
 		}
-		ui.Spacer(c)
-		iconButton(c, "arrow.clockwise", svgRefresh, 14, "Refresh", a.hub.Refresh)
+		iconButton(c, "arrow.clockwise", svgRefresh, 13, "Refresh", a.hub.Refresh)
 		if s.Connected {
-			iconButton(c, "gearshape", svgGear, 14, "Settings", func() { a.settingsOpen = !a.settingsOpen })
+			iconButton(c, "gearshape", svgGear, 13, "Settings", func() { a.settingsOpen = !a.settingsOpen })
 		}
+		iconButton(c, "power", svgPower, 13, "Quit", mygo.App.Quit)
 	})
 }
 
@@ -281,15 +288,15 @@ func (a *app) testEthernet() {
 }
 
 func stat(c *ui.Context, label, value string) {
-	ui.Column(c).Grow(1).Center().Children(func() {
-		ui.Text(c, value).FontSize(17).FontWeight(500).FontFeatures("tnum").TextColor(colText).Center()
-		ui.Text(c, label).FontSize(10).TextColor(colMuted).Center()
+	ui.Column(c).Grow(1).Center().Gap(2).Children(func() {
+		ui.Text(c, value).FontSize(20).FontWeight(600).FontFeatures("tnum").TextColor(colText).Center()
+		ui.Text(c, label).FontSize(11).TextColor(colMuted).Center()
 	})
 }
 
 func groupHeader(c *ui.Context, title string) {
-	ui.Row(c).Padding(10, 12, 6, 12).Children(func() {
-		ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(colText2)
+	ui.Row(c).Padding(12, 12, 8, 12).Children(func() {
+		ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(colMuted)
 	})
 	ui.Divider(c).Height(1).Background(colDivider)
 }
@@ -308,7 +315,7 @@ func displayRow(c *ui.Context, port string, d *Display) {
 
 // row is a list row: an icon, a title, and a status in green when on.
 func row(c *ui.Context, symName string, svg *ui.SVG, title, value string, on, divider bool) {
-	r := ui.Row(c).Height(40).Padding(0, 12).AlignItems(ui.Center).Gap(10)
+	r := ui.Row(c).Height(42).Padding(0, 12).AlignItems(ui.Center).Gap(10)
 	if r.Hovered() {
 		r.Background(colHover)
 	}
@@ -318,8 +325,8 @@ func row(c *ui.Context, symName string, svg *ui.SVG, title, value string, on, di
 	}
 	r.Children(func() {
 		sym(c, symName, 14, iconCol, svg)
-		ui.Text(c, title).FontSize(13).FontWeight(500).TextColor(colText).Grow(1).MinWidth(0).SingleLine()
-		ui.Text(c, value).FontSize(11.5).FontFeatures("tnum").TextColor(valCol)
+		ui.Text(c, title).FontSize(13.5).FontWeight(500).TextColor(colText).Grow(1).MinWidth(0).SingleLine()
+		ui.Text(c, value).FontSize(12).FontFeatures("tnum").TextColor(valCol)
 	})
 	if divider {
 		ui.Divider(c).Height(1).Background(colDivider).Margin(0, 12)
@@ -343,22 +350,24 @@ func (a *app) tabScreen(c *ui.Context, s Snapshot) {
 	busy := s.Upload >= 0
 	ui.Column(c).Gap(10).Grow(1).MinHeight(0).Children(func() {
 		segmented(c, "saver-mode", &a.saverMode, "Image", "Slideshow")
-		// The picture scrolls. Quiet hours stay on the card under it, so they
-		// are not hidden below the fold with no scrollbar.
 		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			if a.saverMode == ModeSlideshow {
-				a.slideshowCard(c, s, busy)
-			} else {
-				a.imageCard(c, s, busy)
-			}
+			ui.Column(c).Gap(10).Grow(1).MinHeight(0).Children(func() {
+				if a.saverMode == ModeSlideshow {
+					a.slideshowCard(c, s, busy)
+				} else {
+					a.imageCard(c, s, busy)
+				}
+				// Quiet hours stay under the picture, in the same scroll, so
+				// they are never cut off with no way to reach them.
+				a.screenCard(c, s)
+			})
 		})
-		a.screenCard(c, s)
 	})
 }
 
 func (a *app) imageCard(c *ui.Context, s Snapshot, busy bool) {
-	card(c).Padding(12).Children(func() {
-		ui.Column(c).Gap(10).Children(func() {
+	card(c).Grow(1).MinHeight(0).Padding(12).Children(func() {
+		ui.Column(c).Gap(10).Fill().Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Screensaver").FontSize(13).FontWeight(500).TextColor(colText).Grow(1)
 				sub := "No image"
@@ -479,7 +488,7 @@ func (a *app) addTile(c *ui.Context, busy bool) {
 
 func (a *app) screenCard(c *ui.Context, s Snapshot) {
 	quiet := a.quietNow()
-	card(c).Children(func() {
+	card(c).Padding(0, 0, 6, 0).Children(func() {
 		ui.Column(c).Children(func() {
 			ui.Row(c).Height(44).Padding(0, 12).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Show screensaver").FontSize(13).TextColor(colText).Grow(1)
@@ -551,11 +560,11 @@ func (a *app) preview(c *ui.Context, s Snapshot) {
 			a.previewBmp, a.previewCRC = bmp, crc16(s.Preview)
 		}
 	}
-	well := ui.Box(c).Size(saverW, saverH).Radius(10).Background(ui.Hex("#141414")).Border(1, ui.Hex("#262626")).Clip()
+	well := ui.Box(c).FillWidth().Grow(1).MinHeight(0).Radius(10).Background(colWell).Border(1, colDivider).Clip()
 	well.Children(func() {
 		switch {
 		case s.SaverCRC != 0 && a.previewBmp != nil && a.previewCRC == s.SaverCRC:
-			ui.Image(c, a.previewBmp).Size(saverW, saverH).Fit(ui.Cover).Label("Screensaver image")
+			ui.Image(c, a.previewBmp).Fill().Fit(ui.Contain).Label("Screensaver image")
 		case s.SaverCRC != 0:
 			ui.Column(c).Fill().Center().Children(func() { ui.Spinner(c).TextColor(colBlue).Label("Loading image") })
 		default:
@@ -624,14 +633,28 @@ func (a *app) sendSlideshow() {
 
 func (a *app) tabFocus(c *ui.Context, s Snapshot) {
 	p := s.Pomodoro
-	card(c).Children(func() {
-		ui.Row(c).Height(64).Dividers(1, ui.Hex("#262626")).Children(func() {
-			left := "—"
-			if p.State != 0 && p.RemainingS > 0 {
-				left = fmt.Sprintf("%d:%02d", p.RemainingS/60, p.RemainingS%60)
-			}
-			stat(c, "Time left", left)
-			stat(c, "Length", fmt.Sprintf("%d min", p.LengthS/60))
+	running := p.State != 0 && p.RemainingS > 0
+	mins := p.LengthS / 60
+	if mins == 0 {
+		mins = int(a.pomoMin)
+	}
+	face, note, size := fmt.Sprintf("%d min", mins), "Ready when you are", float32(64)
+	switch {
+	case running:
+		face = fmt.Sprintf("%d:%02d", p.RemainingS/60, p.RemainingS%60)
+		note = "Time left on the hub's screen"
+	case mins == 0: // the hub has not said how long it runs yet
+		face, size = "Not started", 20
+	}
+	card(c).Grow(1).MinHeight(0).Children(func() {
+		ui.Column(c).Fill().Center().Gap(2).Children(func() {
+			ui.Text(c, face).FontSize(size).FontWeight(600).FontFeatures("tnum").TextColor(colText).Center()
+			ui.Text(c, note).FontSize(11.5).TextColor(colMuted).Center()
+			ui.Box(c).Height(14)
+			primaryButton(c, "Start", running, func() {
+				a.hub.Do((*Dock).StartPomodoro)
+				a.say("Timer started")
+			})
 		})
 	})
 	card(c).Children(func() {
@@ -644,14 +667,6 @@ func (a *app) tabFocus(c *ui.Context, s Snapshot) {
 				a.hub.Do(func(d *Dock) error { return d.SetPomodoroLength(secs) })
 			}
 			ui.Textf(c, "%d min", int(a.pomoMin)).FontSize(11.5).FontFeatures("tnum").TextColor(colText2).Width(44)
-		})
-	})
-	ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-		sym(c, "timer", 13, colMuted, svgTimer)
-		ui.Text(c, "The timer runs on the hub's screen.").FontSize(11).TextColor(colMuted).Grow(1)
-		primaryButton(c, "Start", false, func() {
-			a.hub.Do((*Dock).StartPomodoro)
-			a.say("Timer started")
 		})
 	})
 }
@@ -680,8 +695,8 @@ func pill(c *ui.Context, text, kind string) {
 }
 
 func iconButton(c *ui.Context, symName string, svg *ui.SVG, size float32, label string, action func()) {
-	ui.ButtonBase(c).Size(28, 28).Radius(999).Border(1, ui.Hex("#2e2e2e")).Label(label).OnClick(action).Children(func() {
-		sym(c, symName, size, colChrome, svg)
+	ui.ButtonBase(c).Size(26, 26).Radius(999).Background(ui.Hex("#1e1e1e")).Border(1, colLine).Label(label).OnClick(action).Children(func() {
+		sym(c, symName, size, colText2, svg)
 	})
 }
 
@@ -716,18 +731,24 @@ func primaryButton(c *ui.Context, label string, disabled bool, action func()) {
 	})
 }
 
-// segmented is the dark segmented control: a track with the chosen segment raised.
+// segmented is the dark segmented control: a tall track with the chosen
+// segment raised, as the menu bar apps draw theirs.
 func segmented(c *ui.Context, key string, sel *int, labels ...string) {
 	seg := ui.SegmentedBase(c.Key(key), sel, len(labels))
-	seg.Track.FillWidth().Padding(3).Gap(3).Background(ui.Hex("#141414")).Border(1, ui.Hex("#262626")).Radius(10).
+	seg.Track.FillWidth().Height(36).Padding(3).Gap(3).Background(colWell).Border(1, colLine).Radius(11).
 		Children(func() {
 			for i, label := range labels {
-				s := seg.Segment(i).Radius(7).Padding(6, 0).FillHeight()
+				s := seg.Segment(i).Radius(8).FillHeight()
 				if i == *sel {
-					s.Background(ui.Hex("#2a2a2a")).Border(1, ui.Hex("#383838"))
+					s.Background(ui.Hex("#2f2f2f")).Border(1, ui.Hex("#3d3d3d"))
 				}
 				s.Children(func() {
-					ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(colText).Center()
+					t := ui.Text(c, label).FontSize(13).Center()
+					if i == *sel {
+						t.FontWeight(600).TextColor(colText)
+					} else {
+						t.FontWeight(500).TextColor(colText2)
+					}
 				})
 			}
 		})

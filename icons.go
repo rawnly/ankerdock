@@ -24,6 +24,7 @@ var (
 	svgPlus    = svgIcon(`<path d="M8 3v10M3 8h10"/>`)
 	svgClose   = svgIcon(`<path d="m4 4 8 8M12 4l-8 8"/>`)
 	svgTimer   = svgIcon(`<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3"/>`)
+	svgPower   = svgIcon(`<path d="M8 2.5v5"/><path d="M4.6 4.6a5 5 0 1 0 6.8 0"/>`)
 )
 
 // sym renders a macOS SF Symbol, or its SVG fallback elsewhere.
