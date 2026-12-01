@@ -29,8 +29,9 @@ type Snapshot struct {
 // Hub owns the serial port on one goroutine: it polls the dock and runs
 // the user's commands in order, so the UI thread never waits on the port.
 type Hub struct {
-	mu   sync.Mutex
-	snap Snapshot
+	mu    sync.Mutex
+	snap  Snapshot
+	quiet quietFile
 
 	ops      chan func(*Dock) error
 	onChange func()
@@ -38,7 +39,25 @@ type Hub struct {
 }
 
 func NewHub(onChange func()) *Hub {
-	return &Hub{ops: make(chan func(*Dock) error, 32), onChange: onChange, open: OpenDock, snap: Snapshot{Upload: -1}}
+	return &Hub{ops: make(chan func(*Dock) error, 32), onChange: onChange, open: OpenDock, snap: Snapshot{Upload: -1}, quiet: defaultQuiet()}
+}
+
+func (h *Hub) Quiet() quietFile {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.quiet
+}
+
+// SetQuiet keeps the schedule and applies it on the next pass over the port.
+func (h *Hub) SetQuiet(q QuietHours) {
+	h.mu.Lock()
+	h.quiet.Enabled, h.quiet.Start, h.quiet.End, h.quiet.Dim = q.Enabled, q.Start, q.End, q.Dim
+	saved := h.quiet
+	h.mu.Unlock()
+	if err := saveQuiet(saved); err != nil {
+		h.SetError(err.Error())
+	}
+	h.Refresh()
 }
 
 func (h *Hub) Snapshot() Snapshot {
@@ -69,6 +88,7 @@ func (h *Hub) Run(interval time.Duration, stop <-chan struct{}) {
 	var d *Dock
 	defer func() {
 		if d != nil {
+			h.leaveQuiet(d) // don't leave the dock dimmed after quit
 			d.Close()
 		}
 	}()
@@ -89,6 +109,8 @@ func (h *Hub) Run(interval time.Duration, stop <-chan struct{}) {
 				fail(err)
 			} else if err := h.poll(d, true); err != nil {
 				fail(err)
+			} else {
+				h.enforceQuiet(d, time.Now())
 			}
 		}
 		select {
@@ -106,11 +128,15 @@ func (h *Hub) Run(interval time.Duration, stop <-chan struct{}) {
 			h.update(func(s *Snapshot) { s.Err = errText(err) })
 			if err := h.poll(d, false); err != nil {
 				fail(err)
+			} else {
+				h.enforceQuiet(d, time.Now())
 			}
 		case <-tick.C:
 			if d != nil {
 				if err := h.poll(d, false); err != nil {
 					fail(err)
+				} else {
+					h.enforceQuiet(d, time.Now())
 				}
 			}
 		}

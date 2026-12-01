@@ -16,6 +16,7 @@ Click the menu bar icon for four tabs:
 - **Status** — charger, laptop and hub power, the connected monitors, and the speed of each USB port.
 - **Screen** — the screensaver image the hub shows, or a slideshow:
   - *Image*: choose a PNG, JPEG, GIF or WebP; the app crops it to 4:3, frames it like Anker's app and sends it. Delete it, turn the screensaver on or off, set the brightness.
+  - *Quiet hours*: on the Screen tab, in the card under the picture. A daily window, including overnight, when the dock screensaver stays off. Optional: dim the dock to 20%, its lowest brightness, and put both back when the window ends. This runs only while Anker Hub is open.
   - *Slideshow*: keep up to 8 pictures on this Mac, send them to the hub's carousel, and let the hub rotate them every 3 s to 1 h.
 - **Monitor** — resolution, refresh rate, and which screen is main or a mirror, for each monitor on the hub.
 - **Focus** — the focus timer: length, time left, start.
@@ -92,6 +93,7 @@ Deliberately not implemented: firmware updates and the VALORANT theme skins. Bot
 | `screensaver.go` | preparing images, upload, download, select, delete, the slideshow |
 | `slides.go` | the slideshow's pictures on this Mac, and its intervals |
 | `settings.go` | the eye-care reminder and factory reset |
+| `quiet.go` | quiet hours: screensaver off, optional dim to 20%, restore after |
 | `displays.go` | macOS display modes and arrangement, by the hub's EDID id |
 | `hub.go` | one goroutine owns the port: it polls every second and runs commands in order |
 | `view.go`, `view_more.go`, `icons.go`, `main.go` | the panel and its tabs, the Monitor tab and settings, its SF Symbols, the tray icon |

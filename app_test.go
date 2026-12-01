@@ -135,7 +135,10 @@ func TestViewShowsDock(t *testing.T) {
 	expect("Connected", "60.0 W", "Laptop max 45 W", "LG ULTRAGE · HDMI", "3840×2160 · 144 Hz", "Linked", "Firmware v0.0.0.3 · UI ver0.1.0")
 
 	must(t, tt.Click("Screen"))
-	expect("Screensaver", fmt.Sprintf("Image %04X", crc16(fakeSaver)), "80%", "Choose image…")
+	expect("Screensaver", fmt.Sprintf("Image %04X", crc16(fakeSaver)), "80%", "Choose image…", "Quiet hours")
+	if tt.HasText("Dim brightness") {
+		t.Error("dim shows before quiet hours are on")
+	}
 	if _, ok := tt.Find("Screensaver image"); !ok {
 		t.Error("no preview image")
 	}
