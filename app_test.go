@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/sys/unix"
 )
@@ -169,7 +170,7 @@ func TestChooseImageUploads(t *testing.T) {
 	must(t, os.WriteFile(path, testPNG(), 0o644))
 	changed := make(chan struct{}, 1000)
 	a := testApp(t)
-	a.pickFiles = func(bool) ([]string, error) { return []string{path}, nil }
+	a.pickFiles = func(*mygo.Window, bool) ([]string, error) { return []string{path}, nil }
 	a.hub = NewHub(func() { changed <- struct{}{} })
 	a.hub.open = func() (*Dock, error) { return d, nil }
 	stop, done := make(chan struct{}), make(chan struct{})
@@ -205,7 +206,7 @@ func TestSlideshowSends(t *testing.T) {
 		files = append(files, filepath.Join(dir, fmt.Sprintf("%d.png", i)))
 		must(t, os.WriteFile(files[i], b, 0o644))
 	}
-	a.pickFiles = func(multiple bool) ([]string, error) {
+	a.pickFiles = func(_ *mygo.Window, multiple bool) ([]string, error) {
 		if !multiple {
 			t.Error("slideshow dialog takes one file")
 		}

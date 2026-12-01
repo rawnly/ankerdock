@@ -578,14 +578,16 @@ func (a *app) preview(c *ui.Context, s Snapshot) {
 
 // chooseImage asks for a picture, then prepares and sends it off the main thread.
 func (a *app) chooseImage() {
-	paths, err := a.pickFiles(false)
-	if err != nil || len(paths) == 0 {
-		if err != nil {
-			a.hub.SetError(err.Error())
-		}
-		return
-	}
+	a.pickingFile.Store(true)
 	go func() {
+		defer a.pickingFile.Store(false)
+		paths, err := a.pickFiles(a.panel, false)
+		if err != nil || len(paths) == 0 {
+			if err != nil {
+				a.hub.SetError(err.Error())
+			}
+			return
+		}
 		src, err := os.ReadFile(paths[0])
 		if err == nil {
 			var img []byte
@@ -600,12 +602,14 @@ func (a *app) chooseImage() {
 
 // addSlides asks for pictures and adds them to the slideshow, up to 8.
 func (a *app) addSlides() {
-	paths, err := a.pickFiles(true)
-	if err != nil {
-		a.hub.SetError(err.Error())
-		return
-	}
+	a.pickingFile.Store(true)
 	go func() {
+		defer a.pickingFile.Store(false)
+		paths, err := a.pickFiles(a.panel, true)
+		if err != nil {
+			a.hub.SetError(err.Error())
+			return
+		}
 		for _, p := range paths {
 			src, err := os.ReadFile(p)
 			if err == nil {

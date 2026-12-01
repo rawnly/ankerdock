@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -64,7 +65,8 @@ type app struct {
 	listScreens func() ([]Screen, error)
 	listModes   func(uint32) []Mode
 
-	pickFiles func(multiple bool) ([]string, error) // the image dialog; swapped in tests
+	pickFiles   func(parent *mygo.Window, multiple bool) ([]string, error) // the image dialog; swapped in tests
+	pickingFile atomic.Bool
 }
 
 func newApp() *app {
@@ -89,8 +91,9 @@ func (a *app) quietNow() bool {
 }
 
 // pickImages asks for pictures to show on the hub.
-func pickImages(multiple bool) ([]string, error) {
+func pickImages(parent *mygo.Window, multiple bool) ([]string, error) {
 	return mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Parent:   parent,
 		Title:    "Choose screensaver images",
 		Filters:  []mygo.FileFilter{{Name: "Images", Extensions: []string{"png", "jpg", "jpeg", "gif", "webp"}}},
 		Multiple: multiple,
@@ -124,6 +127,11 @@ func (a *app) toggle() {
 		Shadow:       true,
 		CornerRadius: 16,
 		Content:      ui.View(a.view),
+	})
+	a.panel.OnClose(func(e *mygo.CloseEvent) {
+		if a.pickingFile.Load() {
+			e.PreventDefault()
+		}
 	})
 	a.panel.OnClosed(func() { a.panel = nil })
 }
