@@ -17,7 +17,23 @@ import (
 	"github.com/egoist/mygo"
 )
 
-var tabNames = []string{"Status", "Screen", "Monitor", "Focus"}
+// shot is one capture: a tab, in the mode of the Screen tab it shows, or the
+// settings view over it.
+type shot struct {
+	name     string
+	tab      int
+	saver    int
+	settings bool
+}
+
+var shotsToTake = []shot{
+	{name: "Status", tab: TabStatus},
+	{name: "Screen", tab: TabScreen, saver: ModeImage},
+	{name: "Slideshow", tab: TabScreen, saver: ModeSlideshow},
+	{name: "Monitor", tab: TabMonitor},
+	{name: "Focus", tab: TabFocus},
+	{name: "Settings", tab: TabStatus, settings: true},
+}
 
 func (a *app) shots(dir string) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -27,9 +43,12 @@ func (a *app) shots(dir string) {
 	a.toggle()
 	go func() {
 		time.Sleep(2 * time.Second) // the first poll fills the snapshot
-		for i, name := range tabNames {
+		for _, s := range shotsToTake {
 			mygo.RunOnMain(func() {
-				a.tab = i
+				if a.panel == nil { // a focusable panel closes as the app loses the keyboard
+					a.toggle()
+				}
+				a.tab, a.saverMode, a.settingsOpen = s.tab, s.saver, s.settings
 				if a.panel != nil {
 					a.panel.Invalidate()
 				}
@@ -47,8 +66,8 @@ func (a *app) shots(dir string) {
 			if png == nil {
 				continue
 			}
-			_ = os.WriteFile(filepath.Join(dir, name+".png"), png, 0o644)
-			_ = os.WriteFile(filepath.Join(dir, name+".size"), []byte(strconv.Itoa(w)+"x"+strconv.Itoa(h)), 0o644)
+			_ = os.WriteFile(filepath.Join(dir, s.name+".png"), png, 0o644)
+			_ = os.WriteFile(filepath.Join(dir, s.name+".size"), []byte(strconv.Itoa(w)+"x"+strconv.Itoa(h)), 0o644)
 		}
 		mygo.RunOnMain(mygo.App.Quit)
 	}()
