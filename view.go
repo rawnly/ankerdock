@@ -4,16 +4,19 @@ package main
 // hairline cards, capsule pills and buttons, color only for status.
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
-const panelW, panelH = 368, 660
+const panelW, panelH = 368, 708
 
 // holdFor is how long a control keeps the user's value over the dock's.
 const holdFor = 3 * time.Second
@@ -57,6 +60,12 @@ func (a *app) view(c *ui.Context) {
 			a.pomoMin = float64(s.Pomodoro.LengthS / 60)
 		}
 	}
+	if a.quietNow() {
+		a.screensaver = false
+		if a.quietDim {
+			a.bright = minBrightness
+		}
+	}
 
 	c.OnShortcut(ui.Cmd, ui.KeyR, a.hub.Refresh)
 	c.OnShortcut(ui.Cmd, ui.KeyQ, mygo.App.Quit)
@@ -69,7 +78,9 @@ func (a *app) view(c *ui.Context) {
 		}
 	})
 
-	ui.Column(c).Width(panelW).Height(panelH).Padding(12).Gap(10).Background(colBg).Children(func() {
+	// Fill lays out in the flyout; FitContent measures this column's content,
+	// so the window shrinks and grows with the tab instead of keeping a hole.
+	ui.Column(c).Fill().Width(panelW).Padding(12).Gap(10).Background(colBg).Children(func() {
 		a.header(c, s)
 		// The tab takes the space between the header and the footer.
 		ui.Column(c).Gap(10).Grow(1).MinHeight(0).Children(func() {
@@ -217,9 +228,56 @@ func (a *app) tabStatus(c *ui.Context, s Snapshot) {
 					eth = "Linked"
 				}
 				row(c, "network", svgNetwork, "Ethernet", eth, s.Ports.Ethernet, false)
+				if s.Ports.Ethernet {
+					value := a.ethernetTest
+					if a.ethernetTestRunning {
+						value = "Testing…"
+					} else if value == "" {
+						value = "Not tested"
+					}
+					ui.Row(c).Height(40).Padding(0, 12).AlignItems(ui.Center).Gap(10).Children(func() {
+						ui.Text(c, value).FontSize(11.5).FontFeatures("tnum").TextColor(colMuted).Grow(1)
+						ghostButton(c, "Speed test", a.testEthernet)
+					})
+				}
 			})
 		})
 	})
+}
+
+func (a *app) testEthernet() {
+	if a.ethernetTestRunning {
+		return
+	}
+	a.ethernetTestRunning = true
+	if a.panel != nil {
+		a.panel.Invalidate()
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, "/usr/bin/networkQuality", "-I", "en10").CombinedOutput()
+		result := "Speed test failed"
+		if err == nil {
+			var down, up string
+			for _, line := range strings.Split(string(out), "\\n") {
+				if strings.HasPrefix(line, "Downlink capacity:") {
+					down = strings.TrimSpace(strings.TrimPrefix(line, "Downlink capacity:"))
+				} else if strings.HasPrefix(line, "Uplink capacity:") {
+					up = strings.TrimSpace(strings.TrimPrefix(line, "Uplink capacity:"))
+				}
+			}
+			if down != "" && up != "" {
+				result = fmt.Sprintf("↓ %s · ↑ %s", down, up)
+			}
+		}
+		mygo.RunOnMain(func() {
+			a.ethernetTest, a.ethernetTestRunning = result, false
+			if a.panel != nil {
+				a.panel.Invalidate()
+			}
+		})
+	}()
 }
 
 func stat(c *ui.Context, label, value string) {
@@ -283,16 +341,18 @@ func (a *app) tabScreen(c *ui.Context, s Snapshot) {
 		}
 	}
 	busy := s.Upload >= 0
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).Gap(10).Children(func() {
-			segmented(c, "saver-mode", &a.saverMode, "Image", "Slideshow")
+	ui.Column(c).Gap(10).Grow(1).MinHeight(0).Children(func() {
+		segmented(c, "saver-mode", &a.saverMode, "Image", "Slideshow")
+		// The picture scrolls. Quiet hours stay on the card under it, so they
+		// are not hidden below the fold with no scrollbar.
+		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
 			if a.saverMode == ModeSlideshow {
 				a.slideshowCard(c, s, busy)
 			} else {
 				a.imageCard(c, s, busy)
 			}
-			a.screenCard(c, s)
 		})
+		a.screenCard(c, s)
 	})
 }
 
@@ -418,11 +478,19 @@ func (a *app) addTile(c *ui.Context, busy bool) {
 }
 
 func (a *app) screenCard(c *ui.Context, s Snapshot) {
+	quiet := a.quietNow()
 	card(c).Children(func() {
 		ui.Column(c).Children(func() {
 			ui.Row(c).Height(44).Padding(0, 12).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Show screensaver").FontSize(13).TextColor(colText).Grow(1)
-				ui.Switch(c.Key("saver"), &a.screensaver).Label("Show screensaver").Disabled(s.SaverCRC == 0 && !s.Carousel.Enabled).OnChange(func() {
+				if quiet {
+					ui.Text(c, "Quiet hours").FontSize(11).TextColor(colMuted).Margin(0, 8, 0, 0)
+				}
+				ui.Switch(c.Key("saver"), &a.screensaver).Label("Show screensaver").Disabled(quiet || (s.SaverCRC == 0 && !s.Carousel.Enabled)).OnChange(func() {
+					if a.quietNow() {
+						a.screensaver = false
+						return
+					}
 					a.touched = time.Now()
 					on := a.screensaver
 					a.hub.Do(func(d *Dock) error { return d.SetScreensaver(on) })
@@ -431,15 +499,48 @@ func (a *app) screenCard(c *ui.Context, s Snapshot) {
 			ui.Divider(c).Height(1).Background(colDivider).Margin(0, 12)
 			ui.Row(c).Height(48).Padding(0, 12).AlignItems(ui.Center).Gap(10).Children(func() {
 				ui.Text(c, "Brightness").FontSize(13).TextColor(colText).Width(78)
-				sl := ui.StepSlider(c.Key("bright"), &a.bright, 20, 100, 5).Label("Brightness").Grow(1)
-				if sl.Changed() {
+				sl := ui.StepSlider(c.Key("bright"), &a.bright, 20, 100, 5).Label("Brightness").Grow(1).Disabled(quiet && a.quietDim)
+				if sl.Changed() && !(a.quietNow() && a.quietDim) {
 					a.touched = time.Now()
 					v := int(a.bright)
 					a.hub.Do(func(d *Dock) error { return d.SetBrightness(v) })
 				}
 				ui.Textf(c, "%d%%", int(a.bright)).FontSize(11.5).FontFeatures("tnum").TextColor(colText2).Width(34)
 			})
+			a.quietRows(c)
 		})
+	})
+}
+
+func (a *app) quietRows(c *ui.Context) {
+	ui.Divider(c).Height(1).Background(colDivider).Margin(0, 12)
+	ui.Row(c).Padding(8, 12).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Grow(1).Gap(2).Children(func() {
+			ui.Text(c, "Quiet hours").FontSize(13).TextColor(colText)
+			ui.Text(c, "Screensaver off between these times.").FontSize(11).TextColor(colMuted)
+		})
+		ui.Switch(c.Key("quiet"), &a.quietOn).Label("Quiet hours").OnChange(a.pushQuiet)
+	})
+	if !a.quietOn {
+		return
+	}
+	ui.Row(c).Height(40).Padding(0, 12).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Text(c, "From").FontSize(13).TextColor(colText).Width(40)
+		dark(ui.TimeInput(c, &a.quietStart).Label("From")).Grow(1).OnChange(a.pushQuiet)
+	})
+	ui.Row(c).Height(40).Padding(0, 12).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Text(c, "Until").FontSize(13).TextColor(colText).Width(40)
+		dark(ui.TimeInput(c, &a.quietEnd).Label("Until")).Grow(1).OnChange(a.pushQuiet)
+	})
+	if minutesOf(a.quietStart) == minutesOf(a.quietEnd) {
+		ui.Text(c, "Start and end are the same, so this never begins.").FontSize(11).TextColor(colMuted).Padding(0, 12, 8, 12).Wrap()
+	}
+	ui.Row(c).Padding(8, 12).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Grow(1).Gap(2).Children(func() {
+			ui.Text(c, "Dim brightness").FontSize(13).TextColor(colText)
+			ui.Textf(c, "Lowest, %d%%, during quiet hours.", minBrightness).FontSize(11).TextColor(colMuted)
+		})
+		ui.Switch(c.Key("quiet-dim"), &a.quietDim).Label("Dim brightness").OnChange(a.pushQuiet)
 	})
 }
 

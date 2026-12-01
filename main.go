@@ -50,6 +50,12 @@ type app struct {
 	reminderMin  float64
 	confirmReset time.Time
 
+	quietOn              bool
+	ethernetTest         string
+	ethernetTestRunning  bool
+	quietDim             bool
+	quietStart, quietEnd time.Time
+
 	screenList []Screen // macOS's displays, read at most once a second
 	screensAt  time.Time
 	modes      map[uint32][]Mode
@@ -61,7 +67,24 @@ type app struct {
 }
 
 func newApp() *app {
-	return &app{saverMode: -1, intervalIdx: -1, slides: defaultSlides(), thumbs: map[string]*ui.Bitmap{}, modes: map[uint32][]Mode{}, reminderMin: 45, pickFiles: pickImages, listScreens: screens, listModes: Modes}
+	q := defaultQuiet()
+	return &app{saverMode: -1, intervalIdx: -1, slides: defaultSlides(), thumbs: map[string]*ui.Bitmap{}, modes: map[uint32][]Mode{}, reminderMin: 45, pickFiles: pickImages, listScreens: screens, listModes: Modes, quietStart: clock(q.Start), quietEnd: clock(q.End)}
+}
+
+func (a *app) useQuiet(q quietFile) {
+	a.quietOn, a.quietDim = q.Enabled, q.Dim
+	a.quietStart, a.quietEnd = clock(q.Start), clock(q.End)
+	a.hub.mu.Lock()
+	a.hub.quiet = q
+	a.hub.mu.Unlock()
+}
+
+func (a *app) pushQuiet() {
+	a.hub.SetQuiet(QuietHours{Enabled: a.quietOn, Start: minutesOf(a.quietStart), End: minutesOf(a.quietEnd), Dim: a.quietDim})
+}
+
+func (a *app) quietNow() bool {
+	return QuietHours{Enabled: a.quietOn, Start: minutesOf(a.quietStart), End: minutesOf(a.quietEnd)}.Active(time.Now())
 }
 
 // pickImages asks for pictures to show on the hub.
@@ -79,20 +102,25 @@ func (a *app) toggle() {
 		return
 	}
 	a.panel = mygo.NewFlyout(mygo.FlyoutOptions{
-		Tray:      a.tray,
-		Placement: mygo.PlacementBottom,
-		Gap:       4,
-		Width:     panelW,
-		Height:    panelH,
-		Focusable: true,
-		Shadow:    true,
-		Popover:   true,
-		Content:   ui.View(a.view),
+		Tray:       a.tray,
+		Placement:  mygo.PlacementBottom,
+		Gap:        4,
+		Width:      panelW,
+		Height:     panelH, // until the content is measured
+		FitContent: true,
+		MinWidth:   panelW,
+		MaxWidth:   panelW,
+		MaxHeight:  720,
+		Focusable:  true,
+		Shadow:     true,
+		Popover:    true,
+		Content:    ui.View(a.view),
 	})
 	a.panel.OnClosed(func() { a.panel = nil })
 }
 
 func (a *app) ready() {
+	a.useQuiet(loadQuiet())
 	var err error
 	a.tray, err = mygo.NewTray(mygo.TrayOptions{Icon: trayIcon(), IconIsTemplate: true, ToolTip: "Anker Hub"})
 	if err != nil {
