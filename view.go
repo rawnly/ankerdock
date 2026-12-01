@@ -417,19 +417,16 @@ func (a *app) slideshowCard(c *ui.Context, s Snapshot, busy bool) {
 					ui.Textf(c, "%d of %d images", len(paths), saverSlots).FontSize(11).FontFeatures("tnum").TextColor(colMuted)
 				}
 			})
-			// Four 4:3 tiles a row: 4×74 + 3×8 = 320, the card's width.
-			for row := 0; row <= len(paths)/4 && row*4 < saverSlots; row++ {
-				ui.Row(c).Gap(8).Children(func() {
-					for i := row * 4; i < row*4+4; i++ {
-						switch {
-						case i < len(paths):
-							a.slideTile(c, paths[i], i, busy)
-						case i == len(paths):
-							a.addTile(c, busy)
-						}
-					}
-				})
-			}
+			// Four tiles a row, as wide as the card leaves them and as tall as
+			// the hub's 4:3 screen, whatever width the panel gets.
+			ui.Grid(c).Columns(4).Gap(8).Children(func() {
+				for i := 0; i < len(paths) && i < saverSlots; i++ {
+					a.slideTile(c, paths[i], i, busy)
+				}
+				if len(paths) < saverSlots {
+					a.addTile(c, busy)
+				}
+			})
 			ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 				ui.Text(c, "Each image").FontSize(13).TextColor(colText).Width(78)
 				sl := ui.StepSlider(c.Key("interval"), &a.intervalIdx, 0, float64(len(intervals)-1), 1).Label("Seconds per image").Grow(1)
@@ -450,7 +447,9 @@ func (a *app) slideshowCard(c *ui.Context, s Snapshot, busy bool) {
 	})
 }
 
-const tileW, tileH = 74, 55.5
+// tileAspect is the hub screen's 4:3, which the slideshow's tiles keep
+// whichever width the grid gives them.
+const tileAspect = 4.0 / 3.0
 
 func (a *app) slideTile(c *ui.Context, path string, i int, busy bool) {
 	bmp := a.thumbs[path]
@@ -461,11 +460,11 @@ func (a *app) slideTile(c *ui.Context, path string, i int, busy bool) {
 			}
 		}
 	}
-	tile := ui.Box(c.Key(path)).Size(tileW, tileH).Radius(8).Background(ui.Hex("#141414")).Border(1, ui.Hex("#262626")).Clip()
+	tile := ui.Box(c.Key(path)).FillWidth().AspectRatio(tileAspect).Radius(8).Background(colWell).Border(1, colDivider).Clip()
 	hovered := tile.Hovered()
 	tile.Children(func() {
 		if bmp != nil {
-			ui.Image(c, bmp).Size(tileW, tileH).Fit(ui.Cover).Label(fmt.Sprintf("Slide %d", i+1))
+			ui.Image(c, bmp).Fill().Fit(ui.Cover).Label(fmt.Sprintf("Slide %d", i+1))
 		}
 		if hovered && !busy {
 			ui.Box(c).Absolute().Top(4).Right(4).Children(func() {
@@ -482,7 +481,7 @@ func (a *app) slideTile(c *ui.Context, path string, i int, busy bool) {
 }
 
 func (a *app) addTile(c *ui.Context, busy bool) {
-	ui.ButtonBase(c.Key("add-slide")).Size(tileW, tileH).Radius(8).Border(1, ui.Hex("#2e2e2e")).Label("Add images").Disabled(busy).
+	ui.ButtonBase(c.Key("add-slide")).FillWidth().AspectRatio(tileAspect).Radius(8).Border(1, ui.Hex("#2e2e2e")).Label("Add images").Disabled(busy).
 		OnClick(a.addSlides).Children(func() { sym(c, "plus", 14, colText2, svgPlus) })
 }
 
